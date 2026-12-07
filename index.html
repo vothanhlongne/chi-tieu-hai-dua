@@ -100,97 +100,105 @@
       <button type="button" id="setupNowBtn" class="btn-setup-now">Kết nối ngay</button>
     </div>
 
+    <!-- Banner cảnh báo nếu Apps Script trên Google chưa cập nhật lên bản V2 -->
+    <div id="upgradeScriptBanner" class="upgrade-banner hidden" role="alert">
+      <strong>⚠️ Cần cập nhật mã Apps Script mới (V2) trên Google Sheet!</strong>
+      <p>
+        Apps Script hiện tại của bạn vẫn đang chạy bản cũ. Hãy dán mã <code>Code.gs</code> mới vào Apps Script rồi chọn
+        <strong>Triển khai → Quản lý các tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai</strong> để ghi đúng cột <code>$</code> và <code>GHI CHÚ</code>.
+      </p>
+    </div>
+
     <!-- Banner hàng đợi chờ đồng bộ (khi mất mạng tạm thời) -->
     <div id="queueBanner" class="queue-banner hidden">
       <span id="queueText">Có 1 khoản chờ đồng bộ lên Sheet</span>
       <button type="button" id="retryQueueBtn" class="btn-retry-queue">Đồng bộ ngay</button>
     </div>
 
-    <!-- Thẻ Tổng quan tháng -->
-    <section class="summary-card" aria-label="Tổng quan chi tiêu tháng này">
+    <!-- Thẻ Tổng quan hai đứa (khớp bảng tổng Cột C trên Sheet) -->
+    <section class="summary-card" aria-label="Tổng quan chi tiêu hai đứa">
       <div class="summary-top">
         <div>
-          <span id="summaryMonthLabel" class="summary-label">Tổng chi tháng này</span>
-          <div id="monthTotalValue" class="summary-amount">0 ₫</div>
+          <span id="summaryMonthLabel" class="summary-label">Tổng hai đứa đã ăn xài ($)</span>
+          <div id="monthTotalValue" class="summary-amount">0</div>
         </div>
         <button type="button" id="refreshBtn" class="refresh-btn" title="Làm mới dữ liệu từ Sheet" aria-label="Làm mới">
           ↻
         </button>
       </div>
       <div id="authorBreakdown" class="author-breakdown">
-        <span class="breakdown-chip">Chưa có dữ liệu đồng bộ trong tháng</span>
+        <span class="breakdown-chip">Bấm ↻ sau khi kết nối để xem tổng từ Sheet</span>
       </div>
     </section>
 
     <!-- Form Nhập Chi Tiêu -->
     <form id="expenseForm" class="card form-card" novalidate>
-      <!-- 1. Chọn người lập ghi chú -->
+      <!-- 1. Chọn người lập ghi chú (Long: Cột A-B | Trân: Cột D-E) -->
       <div class="field-group">
         <div class="field-header">
-          <label class="field-label">Ai lập ghi chú?</label>
+          <label class="field-label">Ghi vào bảng của ai?</label>
           <button type="button" id="editAuthorsBtn" class="text-link-btn">✏️ Đổi tên</button>
         </div>
-        <div id="authorSelector" class="author-grid" role="radiogroup" aria-label="Chọn người lập ghi chú">
+        <div id="authorSelector" class="author-grid" role="radiogroup" aria-label="Chọn bảng người chi">
           <!-- Render động từ JS -->
         </div>
       </div>
 
-      <!-- 2. Nhập Giá tiền -->
+      <!-- 2. Nhập Giá tiền ($) -->
       <div class="field-group">
-        <label for="amountInput" class="field-label">Giá tiền (VNĐ)</label>
+        <label for="amountInput" class="field-label">Giá tiền (cột <code>$</code>)</label>
         <div class="amount-input-wrap">
           <input
             type="text"
             id="amountInput"
-            inputmode="numeric"
+            inputmode="decimal"
             autocomplete="off"
-            placeholder="0"
+            placeholder="VD: 35, 88, 150..."
             class="amount-input"
             required
           />
           <button type="button" id="clearAmountBtn" class="clear-input-btn hidden" aria-label="Xóa số tiền">✕</button>
-          <span class="currency-suffix">₫</span>
+          <span class="currency-suffix">$</span>
         </div>
-        <!-- Gợi ý nhân 1.000đ thông minh cho tiền Việt -->
+        <p class="field-hint">Điền nguyên số vào hàng trống gần nhất của cột <strong>$</strong> (VD: 35k → nhập <strong>35</strong>).</p>
         <div id="amountSuggestions" class="chip-row amount-chips"></div>
       </div>
 
-      <!-- 3. Nhập Ghi chú -->
+      <!-- 3. Nhập Ghi chú (GHI CHÚ) -->
       <div class="field-group">
-        <label for="noteInput" class="field-label">Ghi chú</label>
+        <label for="noteInput" class="field-label">Ghi chú (cột <code>GHI CHÚ</code>)</label>
         <div class="note-input-wrap">
           <input
             type="text"
             id="noteInput"
             autocomplete="off"
-            placeholder="VD: Ăn tối, trà sữa, đổ xăng..."
+            placeholder="VD: Trà sữa, Cơm tấm, Satra..."
             maxlength="200"
             class="text-input"
             required
           />
         </div>
-        <!-- Gợi ý nhanh 1 chạm -->
         <div class="chip-row quick-note-chips" aria-label="Gợi ý ghi chú nhanh">
-          <button type="button" class="note-chip" data-note="Ăn uống ">🍜 Ăn uống</button>
-          <button type="button" class="note-chip" data-note="Cà phê / Trà sữa ">🧋 Trà sữa/Cafe</button>
-          <button type="button" class="note-chip" data-note="Đi chợ / Siêu thị ">🛒 Đi chợ</button>
-          <button type="button" class="note-chip" data-note="Đổ xăng / Di chuyển ">⛽ Di chuyển</button>
-          <button type="button" class="note-chip" data-note="Tiền sinh hoạt ">🏠 Sinh hoạt</button>
-          <button type="button" class="note-chip" data-note="Mua sắm ">🎁 Mua sắm</button>
+          <button type="button" class="note-chip" data-note="Trà sữa ">🧋 Trà sữa</button>
+          <button type="button" class="note-chip" data-note="Ăn tối ">🍜 Ăn tối</button>
+          <button type="button" class="note-chip" data-note="Đặt Grab ">🛵 Đặt Grab</button>
+          <button type="button" class="note-chip" data-note="Satra ">🛒 Satra</button>
+          <button type="button" class="note-chip" data-note="Cà phê ">☕ Cà phê</button>
+          <button type="button" class="note-chip" data-note="Mua đồ ">🎁 Mua đồ</button>
         </div>
       </div>
 
       <!-- Nút Lưu -->
       <button type="submit" id="submitBtn" class="submit-btn">
         <span id="submitBtnIcon">✨</span>
-        <span id="submitBtnText">Lưu vào Google Sheet</span>
+        <span id="submitBtnText">Lưu vào hàng trống gần nhất</span>
       </button>
     </form>
 
-    <!-- Lịch sử vừa nhập -->
-    <section class="card history-card" aria-label="Lịch sử chi tiêu gần đây">
+    <!-- Lịch sử vừa nhập trên 2 bảng -->
+    <section class="card history-card" aria-label="Các dòng cuối trên Sheet">
       <div class="section-header">
-        <h2 class="section-title">Vừa ghi gần đây</h2>
+        <h2 class="section-title">Các dòng gần nhất trên Sheet</h2>
         <a
           id="viewAllSheetLink"
           href="#"
@@ -202,7 +210,7 @@
         </a>
       </div>
       <div id="historyList" class="history-list">
-        <p class="empty-state">Chưa có khoản chi nào. Hãy nhập khoản đầu tiên nhé! 🫰</p>
+        <p class="empty-state">Chưa có dữ liệu đồng bộ. Hãy nhập khoản đầu tiên nhé! 🫰</p>
       </div>
     </section>
   </main>
@@ -216,29 +224,25 @@
       </div>
 
       <div class="modal-body">
-        <!-- Tùy chỉnh tên 2 người -->
+        <!-- Tùy chỉnh tên 2 người khớp 2 bảng A-B và D-E -->
         <div class="settings-section">
-          <h3 class="settings-subtitle">👫 Tên người lập ghi chú</h3>
-          <p class="settings-hint">Đặt biệt danh của hai đứa để chọn nhanh mỗi lần nhập:</p>
+          <h3 class="settings-subtitle">👫 Tên hiển thị cho 2 bảng trên Sheet</h3>
+          <p class="settings-hint">Mỗi người ứng với đúng cặp cột <code>$</code> và <code>GHI CHÚ</code> trên trang tính:</p>
           <div class="two-col-inputs">
             <div>
-              <label for="person1Input" class="mini-label">Người thứ 1</label>
-              <input type="text" id="person1Input" class="text-input" maxlength="25" placeholder="VD: Anh" />
+              <label for="person1Input" class="mini-label">Bảng trái (Cột A & B)</label>
+              <input type="text" id="person1Input" class="text-input" maxlength="25" placeholder="Long" />
             </div>
             <div>
-              <label for="person2Input" class="mini-label">Người thứ 2</label>
-              <input type="text" id="person2Input" class="text-input" maxlength="25" placeholder="VD: Em" />
+              <label for="person2Input" class="mini-label">Bảng phải (Cột D & E)</label>
+              <input type="text" id="person2Input" class="text-input" maxlength="25" placeholder="Trân" />
             </div>
-          </div>
-          <div style="margin-top: 8px;">
-            <label for="person3Input" class="mini-label">Tùy chọn thứ 3 (để trống nếu không dùng)</label>
-            <input type="text" id="person3Input" class="text-input" maxlength="25" placeholder="VD: Quỹ chung 💑" />
           </div>
         </div>
 
         <!-- Link Apps Script Web App -->
         <div class="settings-section">
-          <h3 class="settings-subtitle">🔗 Kết nối Google Apps Script</h3>
+          <h3 class="settings-subtitle">🔗 Kết nối Google Apps Script (V2)</h3>
           <label for="scriptUrlInput" class="mini-label">URL Web App (kết thúc bằng <code>/exec</code>)</label>
           <input
             type="url"
@@ -256,19 +260,13 @@
           />
 
           <details class="guide-accordion">
-            <summary>📖 Hướng dẫn lấy URL Web App (1 phút)</summary>
+            <summary>📖 Cách cập nhật mã Apps Script V2 (ghi đúng cột $ & GHI CHÚ)</summary>
             <ol class="guide-steps">
-              <li>Mở file <a id="guideSheetLink" href="#" target="_blank" rel="noopener">Google Sheet của hai đứa</a>.</li>
-              <li>Trên thanh menu chọn <strong>Tiện ích mở rộng (Extensions)</strong> → <strong>Apps Script</strong>.</li>
-              <li>Xóa code cũ, dán toàn bộ nội dung file <code>google-apps-script/Code.gs</code> vào rồi bấm <strong>Lưu (Ctrl+S)</strong>.</li>
-              <li>Bấm nút <strong>Triển khai (Deploy)</strong> góc phải trên → <strong>Tùy chọn triển khai mới (New deployment)</strong>.</li>
-              <li>Chọn bánh răng ⚙️ → <strong>Ứng dụng web (Web app)</strong>:
-                <ul>
-                  <li>Thực thi dưới dạng: <strong>Chính tôi (Me)</strong></li>
-                  <li>Ai có quyền truy cập: <strong>Bất kỳ ai (Anyone)</strong> <em>(đã có mã PIN bảo vệ ở phía Server)</em></li>
-                </ul>
-              </li>
-              <li>Bấm <strong>Triển khai</strong>, cấp quyền Google, rồi copy đường dẫn <code>https://script.google.com/macros/s/.../exec</code> dán vào ô bên trên.</li>
+              <li>Mở file <a id="guideSheetLink" href="#" target="_blank" rel="noopener">Google Sheet của hai đứa</a> → <strong>Tiện ích mở rộng (Extensions)</strong> → <strong>Apps Script</strong>.</li>
+              <li>Xóa toàn bộ code cũ, dán nội dung file <code>Code.gs</code> bản V2 vào rồi bấm <strong>Lưu (Ctrl+S)</strong>.</li>
+              <li>Bấm <strong>Triển khai (Deploy)</strong> → <strong>Quản lý các tùy chọn triển khai (Manage deployments)</strong>.</li>
+              <li>Bấm biểu tượng cây bút <strong>✏️ (Chỉnh sửa)</strong> → ở mục <em>Phiên bản (Version)</em> chọn <strong>Phiên bản mới (New version)</strong> → bấm <strong>Triển khai (Deploy)</strong>.</li>
+              <li>URL <code>.../exec</code> vẫn giữ nguyên (hoặc nếu tạo tùy chọn triển khai mới thì copy URL mới dán vào ô bên trên).</li>
             </ol>
           </details>
         </div>
