@@ -1,9 +1,9 @@
 /**
- * CHI TIÊU CỦA HAI ĐỨA 🫰 — FRONTEND APP (V2 — CHUẨN BẢNG LONG & TRÂN)
- * - Bảng Long : Cột A ($) & Cột B (GHI CHÚ)  [authorSlot = 0]
- * - Bảng Trân : Cột D ($) & Cột E (GHI CHÚ)  [authorSlot = 1]
- * - KHÔNG ghi thời gian vào ô $, giữ nguyên con số nhập vào (VD: 35, 88, 150, 42.5, 0)
- * - Bảo mật mã PIN 2 lớp (SHA-256 trên trình duyệt + kiểm tra trên Google Apps Script)
+ * CHI TIÊU CỦA HAI ĐỨA 🫰 — FRONTEND APP (V3 — COOL THEME, DARK/LIGHT/AUTO & VNĐ)
+ * - Chế độ giao diện: Sáng (Light) / Tối (Dark) / Tự động theo thiết bị (Auto)
+ * - Đơn vị trên Sheet là nghìn đồng (1 = 1.000 VNĐ, 89021 = 89.021.000 VNĐ)
+ *   -> Hiển thị đầy đủ dấu chấm hàng nghìn chuẩn VNĐ và tự động chấm hàng nghìn ngay khi nhập
+ * - Bảng Long : Cột A & B [authorSlot = 0] | Bảng Trân : Cột D & E [authorSlot = 1]
  */
 
 (() => {
@@ -11,7 +11,6 @@
 
   const DEFAULT_SCRIPT_URL = '';
 
-  // Link Google Sheet mặc định được mã hóa bằng mã PIN (chỉ giải mã sau khi mở khóa thành công)
   const ENCRYPTED_DEFAULT_SHEET_HEX =
     '0d3c1f6201be20d5841e20a493efa5ee3b59235209e4ab3f528a2ec6b397580ddcdc2404f197fa9b7e85d932e8fa43a67ffff73a1226b23f316fdaa98550d5d55bdc9bdcb20697f2512c3663db936faf46e491f7ab2fc13f62b13537155cd5d138bf6223';
   let unlockedDefaultSheetUrl = '';
@@ -24,22 +23,30 @@
     SESSION: 'cthd_pin_session_v1',
     SELECTED_SLOT: 'cthd_selected_slot_v2',
     LOCAL_HISTORY: 'cthd_local_history_v2',
-    PENDING_QUEUE: 'cthd_pending_queue_v2'
+    PENDING_QUEUE: 'cthd_pending_queue_v2',
+    THEME_MODE: 'cthd_theme_mode_v1'
   };
 
   const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const DEFAULT_AMOUNT_HINT =
+    'Nhập theo đơn vị nghìn đồng giống trên Sheet (VD: 35 → 35.000 VNĐ, 1.000 → 1.000.000 VNĐ)';
 
   // State
   let enteredPinBuffer = '';
   let activePin = '';
   let isSubmitting = false;
+  let themeMode = localStorage.getItem(STORAGE_KEYS.THEME_MODE) || 'auto';
   let config = loadConfig();
   let selectedSlot = Number(localStorage.getItem(STORAGE_KEYS.SELECTED_SLOT));
   if (selectedSlot !== 0 && selectedSlot !== 1) {
-    selectedSlot = 0; // Mặc định: 0 = Long (Cột A-B), 1 = Trân (Cột D-E)
+    selectedSlot = 0;
   }
 
   // DOM Elements
+  const metaThemeColor = document.getElementById('metaThemeColor');
+  const themeSwitcher = document.getElementById('themeSwitcher');
+  const themeBtns = Array.from(themeSwitcher.querySelectorAll('.theme-btn'));
+
   const pinScreen = document.getElementById('pinScreen');
   const appScreen = document.getElementById('appScreen');
   const pinDots = document.getElementById('pinDots');
@@ -71,7 +78,8 @@
   const editAuthorsBtn = document.getElementById('editAuthorsBtn');
   const amountInput = document.getElementById('amountInput');
   const clearAmountBtn = document.getElementById('clearAmountBtn');
-  const amountSuggestions = document.getElementById('amountSuggestions');
+  const amountUnitSuffix = document.getElementById('amountUnitSuffix');
+  const amountPreview = document.getElementById('amountPreview');
   const noteInput = document.getElementById('noteInput');
   const submitBtn = document.getElementById('submitBtn');
   const submitBtnIcon = document.getElementById('submitBtnIcon');
@@ -90,10 +98,13 @@
   const toastEl = document.getElementById('toast');
   let toastTimer = null;
 
+  const darkMediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
   // ==================== KHỞI TẠO ====================
   init();
 
   function init() {
+    initTheme();
     importSharedConfigFromUrl();
     bindPinEvents();
     bindAppEvents();
@@ -103,6 +114,56 @@
       activePin = savedPin;
       unlockApp();
     }
+  }
+
+  // ==================== CHẾ ĐỘ SÁNG / TỐI / TỰ ĐỘNG ====================
+  function initTheme() {
+    if (!['light', 'dark', 'auto'].includes(themeMode)) {
+      themeMode = 'auto';
+    }
+    applyTheme(themeMode);
+
+    themeSwitcher.addEventListener('click', (e) => {
+      const btn = e.target.closest('.theme-btn');
+      if (!btn) return;
+      const nextMode = btn.dataset.themeMode;
+      if (!nextMode) return;
+      haptic(10);
+      themeMode = nextMode;
+      localStorage.setItem(STORAGE_KEYS.THEME_MODE, themeMode);
+      applyTheme(themeMode);
+    });
+
+    if (darkMediaQuery) {
+      const onSystemChange = () => {
+        if (themeMode === 'auto') {
+          applyTheme('auto');
+        }
+      };
+      if (darkMediaQuery.addEventListener) {
+        darkMediaQuery.addEventListener('change', onSystemChange);
+      } else if (darkMediaQuery.addListener) {
+        darkMediaQuery.addListener(onSystemChange);
+      }
+    }
+  }
+
+  function applyTheme(mode) {
+    const isDark =
+      mode === 'dark' ||
+      (mode === 'auto' && darkMediaQuery && darkMediaQuery.matches);
+
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute('content', isDark ? '#0B1324' : '#0284C7');
+    }
+
+    themeBtns.forEach((btn) => {
+      const active = btn.dataset.themeMode === mode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
   }
 
   // ==================== XỬ LÝ MÃ PIN ====================
@@ -199,7 +260,6 @@
 
     syncLinksAndConnectionStatus();
     renderAuthors();
-    renderPresetAmountChips();
     renderHistoryFromCache();
     updatePendingQueueBanner();
 
@@ -254,47 +314,13 @@
       if (e.target === settingsModal) closeSettings();
     });
 
-    // Cho phép nhập số nguyên hoặc số thập phân (VD: 35, 88, 150, 42.5 hoặc 42,5, 0)
-    // KHÔNG tự nhân 1.000 và KHÔNG tự chèn dấu chấm làm sai lệch đơn vị trên Sheet
-    amountInput.addEventListener('input', () => {
-      let cleaned = amountInput.value.replace(/[^0-9.,]/g, '');
-      // Chỉ giữ tối đa 1 dấu phân cách thập phân
-      const parts = cleaned.split(/[.,]/);
-      if (parts.length > 2) {
-        cleaned = parts[0] + ',' + parts.slice(1).join('');
-      }
-      if (amountInput.value !== cleaned) {
-        amountInput.value = cleaned;
-      }
-      clearAmountBtn.classList.toggle('hidden', cleaned.length === 0);
-    });
+    // Tự động chèn dấu chấm phân cách hàng nghìn ngay khi nhập số tiền
+    amountInput.addEventListener('input', handleAmountTyping);
 
     clearAmountBtn.addEventListener('click', () => {
       amountInput.value = '';
-      clearAmountBtn.classList.add('hidden');
+      updateAmountUI('');
       amountInput.focus();
-    });
-
-    amountSuggestions.addEventListener('click', (e) => {
-      const chip = e.target.closest('.amount-chip');
-      if (!chip) return;
-      haptic(10);
-      amountInput.value = chip.dataset.amount;
-      clearAmountBtn.classList.remove('hidden');
-      noteInput.focus();
-    });
-
-    document.querySelector('.quick-note-chips').addEventListener('click', (e) => {
-      const chip = e.target.closest('.note-chip');
-      if (!chip) return;
-      haptic(10);
-      const text = chip.dataset.note || '';
-      if (!noteInput.value.trim()) {
-        noteInput.value = text;
-      } else if (!noteInput.value.includes(text.trim())) {
-        noteInput.value = noteInput.value.trim() + ' - ' + text;
-      }
-      noteInput.focus();
     });
 
     refreshBtn.addEventListener('click', () => {
@@ -320,11 +346,90 @@
     });
   }
 
-  // ==================== CHỌN BẢNG NGƯỜI CHI (LONG A-B | TRÂN D-E) ====================
+  // ==================== NHẬP & HIỂN THỊ SỐ TIỀN VNĐ ====================
+  function handleAmountTyping() {
+    const formatted = formatThousandInput(amountInput.value);
+    if (amountInput.value !== formatted) {
+      amountInput.value = formatted;
+    }
+    updateAmountUI(formatted);
+  }
+
+  function updateAmountUI(formattedValue) {
+    clearAmountBtn.classList.toggle('hidden', formattedValue.length === 0);
+
+    const parsed = parseInputAmount(formattedValue);
+    if (parsed === null) {
+      amountUnitSuffix.textContent = '.000 VNĐ';
+      amountPreview.textContent = DEFAULT_AMOUNT_HINT;
+      return;
+    }
+
+    if (parsed === 0) {
+      amountUnitSuffix.textContent = 'VNĐ';
+      amountPreview.innerHTML = 'Thành tiền: <strong>0 VNĐ</strong>';
+      return;
+    }
+
+    amountUnitSuffix.textContent = '.000 VNĐ';
+    amountPreview.innerHTML = `Thành tiền: <strong>${escapeHtml(formatSheetUnitToVND(parsed))}</strong>`;
+  }
+
+  /**
+   * Định dạng dấu chấm hàng nghìn khi người dùng gõ (VD: "1000" -> "1.000", "89021" -> "89.021")
+   * Hỗ trợ cả dấu phẩy lẻ dưới nghìn nếu cần (VD: "42,5" -> 42.500 VNĐ)
+   */
+  function formatThousandInput(raw) {
+    const withoutDots = String(raw || '').replace(/\./g, '');
+    const cleaned = withoutDots.replace(/[^0-9,]/g, '');
+    if (!cleaned) return '';
+
+    const commaIdx = cleaned.indexOf(',');
+    let intPart = commaIdx >= 0 ? cleaned.slice(0, commaIdx) : cleaned;
+    const decPart =
+      commaIdx >= 0 ? cleaned.slice(commaIdx + 1).replace(/,/g, '').slice(0, 3) : null;
+
+    if (intPart.length > 1) {
+      intPart = intPart.replace(/^0+/, '') || '0';
+    } else if (intPart === '' && decPart !== null) {
+      intPart = '0';
+    }
+
+    const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return decPart !== null ? `${formattedInt},${decPart}` : formattedInt;
+  }
+
+  function parseInputAmount(formattedStr) {
+    const normalized = String(formattedStr || '').trim().replace(/\./g, '').replace(',', '.');
+    if (normalized === '' || normalized === '.') return null;
+    const n = Number(normalized);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return n;
+  }
+
+  /**
+   * Quy đổi giá trị lưu trên Sheet (đơn vị nghìn đồng) sang chuỗi hiển thị VNĐ đầy đủ dấu chấm
+   * VD: 89021 -> "89.021.000 VNĐ" | 1075 -> "1.075.000 VNĐ" | 35 -> "35.000 VNĐ"
+   */
+  function formatSheetUnitToVND(sheetVal) {
+    const n = Number(sheetVal);
+    if (!Number.isFinite(n) || n === 0) return '0 VNĐ';
+    const vnd = Math.round(n * 1000);
+    return `${formatIntegerWithDots(vnd)} VNĐ`;
+  }
+
+  function formatIntegerWithDots(num) {
+    const rounded = Math.round(Number(num) || 0);
+    const sign = rounded < 0 ? '-' : '';
+    const absStr = String(Math.abs(rounded));
+    return sign + absStr.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  // ==================== CHỌN NGƯỜI NHẬP (CHỈ ICON + LONG / TRÂN) ====================
   function renderAuthors() {
     const slots = [
-      { slot: 0, name: config.authors[0] || 'Long', icon: '👦', cols: 'Cột A ($) • B (Ghi chú)' },
-      { slot: 1, name: config.authors[1] || 'Trân', icon: '👧', cols: 'Cột D ($) • E (Ghi chú)' }
+      { slot: 0, name: config.authors[0] || 'Long', icon: '👦' },
+      { slot: 1, name: config.authors[1] || 'Trân', icon: '👧' }
     ];
 
     authorSelector.innerHTML = '';
@@ -336,10 +441,7 @@
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
 
-      btn.innerHTML = `
-        <span class="author-main"><span>${item.icon}</span><span>${escapeHtml(item.name)}</span></span>
-        <span class="author-cols">${item.cols}</span>
-      `;
+      btn.innerHTML = `<span>${item.icon}</span><span>${escapeHtml(item.name)}</span>`;
 
       btn.addEventListener('click', () => {
         haptic(10);
@@ -352,22 +454,6 @@
     });
   }
 
-  // ==================== CHIP GỢI Ý SỐ TIỀN THEO ĐƠN VỊ TRÊN SHEET ====================
-  function renderPresetAmountChips() {
-    const presets = [0, 25, 35, 50, 60, 80, 100, 150, 200];
-    amountSuggestions.innerHTML = presets
-      .map((amt) => `<button type="button" class="amount-chip" data-amount="${amt}">${amt}</button>`)
-      .join('');
-  }
-
-  function parseInputAmount(rawStr) {
-    const trimmed = String(rawStr || '').trim().replace(',', '.');
-    if (trimmed === '') return null;
-    const n = Number(trimmed);
-    if (!Number.isFinite(n) || n < 0) return null;
-    return n;
-  }
-
   // ==================== GỬI CHI TIÊU LÊN GOOGLE SHEET ====================
   async function handleExpenseSubmit(e) {
     e.preventDefault();
@@ -377,7 +463,7 @@
     const note = noteInput.value.trim();
 
     if (amount === null) {
-      showToast('Vui lòng nhập giá tiền ($) hợp lệ!', 'error');
+      showToast('Vui lòng nhập số tiền hợp lệ!', 'error');
       amountInput.focus();
       return;
     }
@@ -397,7 +483,6 @@
     setSubmittingState(true);
 
     const authorName = config.authors[selectedSlot] || (selectedSlot === 0 ? 'Long' : 'Trân');
-    // Dùng action 'add_v2' để chặn tuyệt đối bản Apps Script cũ (V1) ghi nhầm mốc thời gian vào ô $
     const payload = {
       action: 'add_v2',
       pin: activePin,
@@ -412,7 +497,6 @@
     try {
       res = await postToAppsScript(config.scriptUrl, payload);
     } catch (networkErr) {
-      // Chỉ khi thực sự mất mạng / lỗi kết nối mới đưa vào hàng đợi tạm
       enqueuePendingItem({
         authorSlot: selectedSlot,
         author: authorName,
@@ -422,7 +506,7 @@
 
       amountInput.value = '';
       noteInput.value = '';
-      clearAmountBtn.classList.add('hidden');
+      updateAmountUI('');
       renderHistoryFromCache();
       updatePendingQueueBanner();
 
@@ -434,7 +518,6 @@
 
     setSubmittingState(false);
 
-    // Xử lý phản hồi từ Apps Script
     if (!res || !res.ok) {
       if (res && res.code === 'INVALID_PIN') {
         showToast('Mã PIN không khớp với Google Apps Script!', 'error');
@@ -442,10 +525,9 @@
         return;
       }
 
-      // Phát hiện nếu người dùng chưa cập nhật Code.gs lên bản V2 trên Google Apps Script
       if (!res || !res.apiVersion || /add_v2/i.test(String(res.error || ''))) {
         upgradeScriptBanner.classList.remove('hidden');
-        showToast('⚠️ Bạn chưa cập nhật Code.gs bản V2 trên Google Apps Script! (Đã chặn ghi nhầm để bảo vệ Sheet)', 'error');
+        showToast('⚠️ Bạn chưa cập nhật Code.gs bản V2 trên Google Apps Script!', 'error');
         return;
       }
 
@@ -456,12 +538,12 @@
     upgradeScriptBanner.classList.add('hidden');
     haptic(25);
 
-    const rowInfo = res.entry && res.entry.row ? ` (Hàng ${res.entry.row}, Cột ${res.entry.columns})` : '';
-    showToast(`✅ Đã ghi ${formatAmountDisplay(amount)} vào bảng ${authorName}${rowInfo}!`, 'success');
+    const rowInfo = res.entry && res.entry.row ? ` (Hàng ${res.entry.row})` : '';
+    showToast(`✅ Đã lưu ${formatSheetUnitToVND(amount)} cho ${authorName}${rowInfo}!`, 'success');
 
     amountInput.value = '';
     noteInput.value = '';
-    clearAmountBtn.classList.add('hidden');
+    updateAmountUI('');
 
     if (Array.isArray(res.entries)) {
       const grandTotal = res.grandTotal !== undefined ? res.grandTotal : 0;
@@ -475,7 +557,7 @@
     isSubmitting = loading;
     submitBtn.disabled = loading;
     submitBtnIcon.textContent = loading ? '⏳' : '✨';
-    submitBtnText.textContent = loading ? 'Đang ghi vào Google Sheet...' : 'Lưu vào hàng trống gần nhất';
+    submitBtnText.textContent = loading ? 'Đang lưu vào Google Sheet...' : 'Lưu vào Google Sheet';
   }
 
   // ==================== ĐỒNG BỘ TỔNG QUAN & HÀNG ĐỢI ====================
@@ -502,7 +584,6 @@
         return;
       }
 
-      // Kiểm tra phiên bản Apps Script trên Google
       if (!res.apiVersion || res.apiVersion < 2) {
         upgradeScriptBanner.classList.remove('hidden');
         if (showFeedback) {
@@ -609,7 +690,7 @@
 
   // ==================== HIỂN THỊ TỔNG QUAN & CÁC DÒNG GẦN NHẤT ====================
   function renderSummary(grandTotal = 0, byAuthor = {}) {
-    monthTotalValue.textContent = formatAmountDisplay(grandTotal);
+    monthTotalValue.textContent = formatSheetUnitToVND(grandTotal);
 
     const p1Name = config.authors[0] || 'Long';
     const p2Name = config.authors[1] || 'Trân';
@@ -622,8 +703,8 @@
     }
 
     authorBreakdown.innerHTML = [
-      `<span class="breakdown-chip">👦 ${escapeHtml(p1Name)}: ${formatAmountDisplay(total1)}</span>`,
-      `<span class="breakdown-chip">👧 ${escapeHtml(p2Name)}: ${formatAmountDisplay(total2)}</span>`
+      `<span class="breakdown-chip">👦 ${escapeHtml(p1Name)}: ${formatSheetUnitToVND(total1)}</span>`,
+      `<span class="breakdown-chip">👧 ${escapeHtml(p2Name)}: ${formatSheetUnitToVND(total2)}</span>`
     ].join('');
   }
 
@@ -651,7 +732,7 @@
         const isTran = item.authorSlot === 1 || /trân|tran/i.test(String(item.author || ''));
         const displayName = isTran ? p2Name : p1Name;
         const tagClass = isTran ? 'author-tag author-tag-tran' : 'author-tag';
-        const posLabel = item.row ? `Hàng ${item.row} (Cột ${item.columns || (isTran ? 'D-E' : 'A-B')})` : '';
+        const rowLabel = item.row ? `Hàng ${item.row}` : '';
 
         return `
         <div class="history-item">
@@ -660,10 +741,10 @@
             <div class="history-meta">
               <span class="${tagClass}">${escapeHtml(displayName)}</span>
               ${item.pending ? '<span class="pending-tag">Chờ mạng</span>' : ''}
-              ${posLabel ? `<span>${escapeHtml(posLabel)}</span>` : ''}
+              ${rowLabel ? `<span>${escapeHtml(rowLabel)}</span>` : ''}
             </div>
           </div>
-          <div class="history-amount">${formatAmountDisplay(item.amount)}</div>
+          <div class="history-amount">${formatSheetUnitToVND(item.amount)}</div>
         </div>
       `;
       })
@@ -703,11 +784,11 @@
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG) || 'null');
       if (!saved) return defaults;
 
-      let savedAuthors = Array.isArray(saved.authors) && saved.authors.length >= 2
-        ? [saved.authors[0], saved.authors[1]]
-        : defaults.authors;
+      let savedAuthors =
+        Array.isArray(saved.authors) && saved.authors.length >= 2
+          ? [saved.authors[0], saved.authors[1]]
+          : defaults.authors;
 
-      // Tự động nâng cấp tên mặc định cũ ['Anh', 'Em'] thành ['Long', 'Trân'] khớp với bảng tính thực tế
       if (savedAuthors[0] === 'Anh' && savedAuthors[1] === 'Em') {
         savedAuthors = ['Long', 'Trân'];
       }
@@ -759,11 +840,12 @@
     localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(config));
 
     renderAuthors();
+    renderHistoryFromCache();
     syncLinksAndConnectionStatus();
 
     if (!scriptUrl) {
       closeSettings();
-      showToast('Đã lưu tên hiển thị 2 bảng!', 'success');
+      showToast('Đã lưu tên người nhập!', 'success');
       return;
     }
 
@@ -785,7 +867,7 @@
       if (!res.apiVersion || res.apiVersion < 2) {
         upgradeScriptBanner.classList.remove('hidden');
         closeSettings();
-        showToast('⚠️ Đã kết nối URL nhưng Apps Script vẫn là bản cũ! Hãy dán Code.gs V2 và chọn Phiên bản mới.', 'error');
+        showToast('⚠️ Đã kết nối URL nhưng Apps Script vẫn là bản cũ! Hãy dán Code.gs V2.', 'error');
         return;
       }
 
@@ -797,7 +879,7 @@
       renderHistoryList(res.entries || []);
 
       closeSettings();
-      showToast(`✅ Đã kết nối chuẩn V2 với bảng: ${res.spreadsheetTitle}!`, 'success');
+      showToast(`✅ Đã kết nối bảng tính: ${res.spreadsheetTitle}!`, 'success');
       flushPendingQueue();
     } catch (err) {
       showToast('Không gọi được Apps Script. Hãy kiểm tra quyền truy cập "Bất kỳ ai (Anyone)" khi Deploy!', 'error');
@@ -843,7 +925,10 @@
         config = {
           scriptUrl: String(decoded.s || config.scriptUrl || '').trim(),
           sheetUrl: String(decoded.g || config.sheetUrl || unlockedDefaultSheetUrl || '').trim(),
-          authors: Array.isArray(decoded.a) && decoded.a.length >= 2 ? [decoded.a[0], decoded.a[1]] : config.authors
+          authors:
+            Array.isArray(decoded.a) && decoded.a.length >= 2
+              ? [decoded.a[0], decoded.a[1]]
+              : config.authors
         };
         localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(config));
       }
@@ -893,16 +978,6 @@
   }
 
   // ==================== TIỆN ÍCH ====================
-  function formatAmountDisplay(num) {
-    const n = Number(num);
-    if (!Number.isFinite(n)) return '0';
-    // Hiển thị gọn giống trên Sheet (có dấu phẩy nếu lẻ thập phân như 42685,5)
-    if (Number.isInteger(n)) {
-      return String(n);
-    }
-    return String(Math.round(n * 100) / 100).replace('.', ',');
-  }
-
   function showToast(msg, type = 'info') {
     toastEl.textContent = msg;
     toastEl.className = `toast ${type === 'success' ? 'toast-success' : type === 'error' ? 'toast-error' : ''}`;
@@ -911,7 +986,7 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.classList.add('hidden');
-    }, 3600);
+    }, 3500);
   }
 
   function haptic(pattern) {

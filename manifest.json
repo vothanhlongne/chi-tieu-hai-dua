@@ -4,8 +4,8 @@
   "description": "Ghi nhanh chi tiêu của hai đứa đồng bộ trực tiếp vào Google Sheets",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#FFF5F7",
-  "theme_color": "#E11D48",
+  "background_color": "#F0F9FF",
+  "theme_color": "#0284C7",
   "orientation": "portrait",
   "icons": [
     {
