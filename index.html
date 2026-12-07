@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#E11D48" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Chi Tiêu 🫰" />
+  <title>Chi Tiêu Của Hai Đứa 🫰</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- ================= MÀN HÌNH KHÓA MÃ PIN ================= -->
+  <section id="pinScreen" class="pin-screen" aria-label="Màn hình khóa mã PIN">
+    <div class="pin-card">
+      <div class="pin-logo">🫰</div>
+      <h1 class="pin-title">Chi Tiêu Của Hai Đứa</h1>
+      <p class="pin-subtitle">Nhập mã PIN 4 số để mở sổ chi tiêu</p>
+
+      <div id="pinDots" class="pin-dots" aria-live="polite">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <p id="pinError" class="pin-error" role="alert"></p>
+
+      <label class="remember-toggle">
+        <input type="checkbox" id="rememberPinCheckbox" checked />
+        <span>Ghi nhớ trên điện thoại này (7 ngày)</span>
+      </label>
+
+      <div class="pin-keypad" role="group" aria-label="Bàn phím số mã PIN">
+        <button type="button" class="key-btn" data-key="1">1</button>
+        <button type="button" class="key-btn" data-key="2">2</button>
+        <button type="button" class="key-btn" data-key="3">3</button>
+        <button type="button" class="key-btn" data-key="4">4</button>
+        <button type="button" class="key-btn" data-key="5">5</button>
+        <button type="button" class="key-btn" data-key="6">6</button>
+        <button type="button" class="key-btn" data-key="7">7</button>
+        <button type="button" class="key-btn" data-key="8">8</button>
+        <button type="button" class="key-btn" data-key="9">9</button>
+        <button type="button" class="key-btn key-btn-muted" data-action="clear">Xoá</button>
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn key-btn-muted" data-action="backspace" aria-label="Xóa 1 số">⌫</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MÀN HÌNH CHÍNH ================= -->
+  <main id="appScreen" class="app-shell hidden">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-badge">🫰</span>
+        <div>
+          <h1 class="brand-title">Chi Tiêu Hai Đứa</h1>
+          <button type="button" id="connectionBadge" class="status-pill status-warn">
+            <span class="status-dot"></span>
+            <span id="connectionText">Cần gắn link Script</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <a
+          id="openSheetLink"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="icon-btn"
+          title="Mở Google Sheet"
+          aria-label="Mở Google Sheet"
+        >
+          📊
+        </a>
+        <button type="button" id="openSettingsBtn" class="icon-btn" title="Cài đặt kết nối" aria-label="Cài đặt kết nối">
+          ⚙️
+        </button>
+        <button type="button" id="lockAppBtn" class="icon-btn" title="Khóa màn hình" aria-label="Khóa màn hình">
+          🔒
+        </button>
+      </div>
+    </header>
+
+    <!-- Banner nhắc gắn link Apps Script lần đầu -->
+    <div id="setupBanner" class="setup-banner hidden">
+      <div class="setup-banner-text">
+        <strong>⚡ Còn 1 bước nhỏ để đồng bộ Google Sheet!</strong>
+        <p>Dán link Web App từ Google Apps Script để dữ liệu tự động điền vào bảng tính.</p>
+      </div>
+      <button type="button" id="setupNowBtn" class="btn-setup-now">Kết nối ngay</button>
+    </div>
+
+    <!-- Banner hàng đợi chờ đồng bộ (khi mất mạng tạm thời) -->
+    <div id="queueBanner" class="queue-banner hidden">
+      <span id="queueText">Có 1 khoản chờ đồng bộ lên Sheet</span>
+      <button type="button" id="retryQueueBtn" class="btn-retry-queue">Đồng bộ ngay</button>
+    </div>
+
+    <!-- Thẻ Tổng quan tháng -->
+    <section class="summary-card" aria-label="Tổng quan chi tiêu tháng này">
+      <div class="summary-top">
+        <div>
+          <span id="summaryMonthLabel" class="summary-label">Tổng chi tháng này</span>
+          <div id="monthTotalValue" class="summary-amount">0 ₫</div>
+        </div>
+        <button type="button" id="refreshBtn" class="refresh-btn" title="Làm mới dữ liệu từ Sheet" aria-label="Làm mới">
+          ↻
+        </button>
+      </div>
+      <div id="authorBreakdown" class="author-breakdown">
+        <span class="breakdown-chip">Chưa có dữ liệu đồng bộ trong tháng</span>
+      </div>
+    </section>
+
+    <!-- Form Nhập Chi Tiêu -->
+    <form id="expenseForm" class="card form-card" novalidate>
+      <!-- 1. Chọn người lập ghi chú -->
+      <div class="field-group">
+        <div class="field-header">
+          <label class="field-label">Ai lập ghi chú?</label>
+          <button type="button" id="editAuthorsBtn" class="text-link-btn">✏️ Đổi tên</button>
+        </div>
+        <div id="authorSelector" class="author-grid" role="radiogroup" aria-label="Chọn người lập ghi chú">
+          <!-- Render động từ JS -->
+        </div>
+      </div>
+
+      <!-- 2. Nhập Giá tiền -->
+      <div class="field-group">
+        <label for="amountInput" class="field-label">Giá tiền (VNĐ)</label>
+        <div class="amount-input-wrap">
+          <input
+            type="text"
+            id="amountInput"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="0"
+            class="amount-input"
+            required
+          />
+          <button type="button" id="clearAmountBtn" class="clear-input-btn hidden" aria-label="Xóa số tiền">✕</button>
+          <span class="currency-suffix">₫</span>
+        </div>
+        <!-- Gợi ý nhân 1.000đ thông minh cho tiền Việt -->
+        <div id="amountSuggestions" class="chip-row amount-chips"></div>
+      </div>
+
+      <!-- 3. Nhập Ghi chú -->
+      <div class="field-group">
+        <label for="noteInput" class="field-label">Ghi chú</label>
+        <div class="note-input-wrap">
+          <input
+            type="text"
+            id="noteInput"
+            autocomplete="off"
+            placeholder="VD: Ăn tối, trà sữa, đổ xăng..."
+            maxlength="200"
+            class="text-input"
+            required
+          />
+        </div>
+        <!-- Gợi ý nhanh 1 chạm -->
+        <div class="chip-row quick-note-chips" aria-label="Gợi ý ghi chú nhanh">
+          <button type="button" class="note-chip" data-note="Ăn uống ">🍜 Ăn uống</button>
+          <button type="button" class="note-chip" data-note="Cà phê / Trà sữa ">🧋 Trà sữa/Cafe</button>
+          <button type="button" class="note-chip" data-note="Đi chợ / Siêu thị ">🛒 Đi chợ</button>
+          <button type="button" class="note-chip" data-note="Đổ xăng / Di chuyển ">⛽ Di chuyển</button>
+          <button type="button" class="note-chip" data-note="Tiền sinh hoạt ">🏠 Sinh hoạt</button>
+          <button type="button" class="note-chip" data-note="Mua sắm ">🎁 Mua sắm</button>
+        </div>
+      </div>
+
+      <!-- Nút Lưu -->
+      <button type="submit" id="submitBtn" class="submit-btn">
+        <span id="submitBtnIcon">✨</span>
+        <span id="submitBtnText">Lưu vào Google Sheet</span>
+      </button>
+    </form>
+
+    <!-- Lịch sử vừa nhập -->
+    <section class="card history-card" aria-label="Lịch sử chi tiêu gần đây">
+      <div class="section-header">
+        <h2 class="section-title">Vừa ghi gần đây</h2>
+        <a
+          id="viewAllSheetLink"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-link-btn"
+        >
+          Xem Sheet ↗
+        </a>
+      </div>
+      <div id="historyList" class="history-list">
+        <p class="empty-state">Chưa có khoản chi nào. Hãy nhập khoản đầu tiên nhé! 🫰</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= MODAL CÀI ĐẶT KẾT NỐI & ĐỔI TÊN ================= -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="settingsTitle" class="modal-title">⚙️ Cài đặt sổ chi tiêu</h2>
+        <button type="button" id="closeSettingsBtn" class="close-modal-btn" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tùy chỉnh tên 2 người -->
+        <div class="settings-section">
+          <h3 class="settings-subtitle">👫 Tên người lập ghi chú</h3>
+          <p class="settings-hint">Đặt biệt danh của hai đứa để chọn nhanh mỗi lần nhập:</p>
+          <div class="two-col-inputs">
+            <div>
+              <label for="person1Input" class="mini-label">Người thứ 1</label>
+              <input type="text" id="person1Input" class="text-input" maxlength="25" placeholder="VD: Anh" />
+            </div>
+            <div>
+              <label for="person2Input" class="mini-label">Người thứ 2</label>
+              <input type="text" id="person2Input" class="text-input" maxlength="25" placeholder="VD: Em" />
+            </div>
+          </div>
+          <div style="margin-top: 8px;">
+            <label for="person3Input" class="mini-label">Tùy chọn thứ 3 (để trống nếu không dùng)</label>
+            <input type="text" id="person3Input" class="text-input" maxlength="25" placeholder="VD: Quỹ chung 💑" />
+          </div>
+        </div>
+
+        <!-- Link Apps Script Web App -->
+        <div class="settings-section">
+          <h3 class="settings-subtitle">🔗 Kết nối Google Apps Script</h3>
+          <label for="scriptUrlInput" class="mini-label">URL Web App (kết thúc bằng <code>/exec</code>)</label>
+          <input
+            type="url"
+            id="scriptUrlInput"
+            class="text-input"
+            placeholder="https://script.google.com/macros/s/.../exec"
+          />
+
+          <label for="sheetUrlInput" class="mini-label" style="margin-top: 10px;">Link Google Sheet đích</label>
+          <input
+            type="url"
+            id="sheetUrlInput"
+            class="text-input"
+            placeholder="https://docs.google.com/spreadsheets/d/..."
+          />
+
+          <details class="guide-accordion">
+            <summary>📖 Hướng dẫn lấy URL Web App (1 phút)</summary>
+            <ol class="guide-steps">
+              <li>Mở file <a id="guideSheetLink" href="#" target="_blank" rel="noopener">Google Sheet của hai đứa</a>.</li>
+              <li>Trên thanh menu chọn <strong>Tiện ích mở rộng (Extensions)</strong> → <strong>Apps Script</strong>.</li>
+              <li>Xóa code cũ, dán toàn bộ nội dung file <code>google-apps-script/Code.gs</code> vào rồi bấm <strong>Lưu (Ctrl+S)</strong>.</li>
+              <li>Bấm nút <strong>Triển khai (Deploy)</strong> góc phải trên → <strong>Tùy chọn triển khai mới (New deployment)</strong>.</li>
+              <li>Chọn bánh răng ⚙️ → <strong>Ứng dụng web (Web app)</strong>:
+                <ul>
+                  <li>Thực thi dưới dạng: <strong>Chính tôi (Me)</strong></li>
+                  <li>Ai có quyền truy cập: <strong>Bất kỳ ai (Anyone)</strong> <em>(đã có mã PIN bảo vệ ở phía Server)</em></li>
+                </ul>
+              </li>
+              <li>Bấm <strong>Triển khai</strong>, cấp quyền Google, rồi copy đường dẫn <code>https://script.google.com/macros/s/.../exec</code> dán vào ô bên trên.</li>
+            </ol>
+          </details>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="saveSettingsBtn" class="submit-btn">
+            💾 Lưu & Kiểm tra kết nối
+          </button>
+          <button type="button" id="shareConfigBtn" class="secondary-btn">
+            📲 Copy link cài sẵn cho nửa kia
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast thông báo -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

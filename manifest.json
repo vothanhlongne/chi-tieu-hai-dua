@@ -1,0 +1,18 @@
+{
+  "name": "Chi Tiêu Của Hai Đứa",
+  "short_name": "Chi Tiêu 🫰",
+  "description": "Ghi nhanh chi tiêu của hai đứa đồng bộ trực tiếp vào Google Sheets",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFF5F7",
+  "theme_color": "#E11D48",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
